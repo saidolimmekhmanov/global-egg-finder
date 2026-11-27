@@ -5,65 +5,100 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Global Egg Finder</title>
 <style>
-body{background:#0b1220;color:white;font-family:Arial;padding:20px}
+*{box-sizing:border-box}
+body{margin:0;padding:18px;background:#0b1220;color:white;font-family:Arial}
+h1{color:#60a5fa}
 .card{background:#18263b;padding:18px;border-radius:14px;margin:15px 0}
-button,input,select{width:100%;padding:13px;margin:8px 0;border-radius:8px;box-sizing:border-box}
-button{background:#2563eb;color:white;border:0;font-weight:bold}
-.server{padding:12px;border-top:1px solid #456}
+input,button{width:100%;padding:13px;margin:8px 0;border:0;border-radius:8px}
+input{background:#26364d;color:white}
+button{background:#2563eb;color:white;font-weight:bold}
+.server{padding:13px;border-top:1px solid #456}
+.small{color:#aabbd0;font-size:13px}
+.join{display:block;text-align:center;background:#16a34a;color:white;padding:10px;border-radius:8px;text-decoration:none;margin-top:10px}
 </style>
 </head>
 <body>
+
 <h1>Global Egg Finder</h1>
-<p>Поиск малонаселённых серверов Steal An Egg.</p>
+<p>Поиск малонаселённых серверов Steal An Egg</p>
+
 <div class="card">
-<label>Максимум игроков</label>
-<input id="max" type="number" value="5" min="1" max="30">
-<button onclick="scan()">Найти серверы</button>
-<p id="status">Готов к поиску.</p>
+<label>Максимум игроков на сервере</label>
+<input id="max" type="number" value="5" min="1" max="50">
+<button onclick="findServers()">Найти серверы</button>
+<p id="status" class="small">Нажми кнопку для начала поиска.</p>
 </div>
+
 <div class="card">
-<h3>Результаты</h3>
-<div id="results"></div>
+<h3>Найденные серверы</h3>
+<div id="results">Здесь появятся серверы.</div>
 </div>
-<div class="card">
-<p>Важно: Roblox не показывает доход яиц в публичном списке серверов. Поэтому приложение ищет свободные серверы, но не определяет автоматически самые прибыльные яйца.</p>
-</div>
+
 <script>
-async function scan(){
- const status=document.getElementById("status");
- const results=document.getElementById("results");
- status.textContent="Ищу серверы...";
- results.innerHTML="";
+const PLACE_ID = "107778070777162";
+
+async function findServers(){
+ const max = Number(document.getElementById("max").value);
+ const results = document.getElementById("results");
+ const status = document.getElementById("status");
+
+ results.innerHTML = "";
+ status.textContent = "Ищу публичные серверы...";
+
+ let cursor = "";
+ let servers = [];
+
  try{
-  let cursor="",servers=[],pages=0;
-  do{
-   let url="https://games.roblox.com/v1/games/107778070777162/servers/Public?sortOrder=Asc&limit=100";
-   if(cursor)url+="&cursor="+encodeURIComponent(cursor);
-   const response=await fetch(url);
-   if(!response.ok)throw Error("Ошибка Roblox API: "+response.status);
-   const data=await response.json();
-   servers=servers.concat(data.data||[]);
-   cursor=data.nextPageCursor||"";
-   pages++;
-  }while(cursor&&pages<5);
-  const max=Number(document.getElementById("max").value)||5;
-  servers=servers.filter(s=>s.playing<max&&s.playing<s.maxPlayers);
-  servers.sort((a,b)=>a.playing-b.playing);
-  status.textContent="Найдено серверов: "+servers.length;
-  if(!servers.length){results.textContent="Подходящих серверов нет.";return;}
-  servers.forEach(s=>{
-   const div=document.createElement("div");
-   div.className="server";
-   const info=document.createElement("p");
-   info.textContent="Игроков: "+s.playing+"/"+s.maxPlayers;
-   const btn=document.createElement("button");
-   btn.textContent="Подключиться";
-   btn.onclick=()=>location.href="https://www.roblox.com/games/start?placeId=107778070777162&gameInstanceId="+encodeURIComponent(s.id);
-   div.append(info,btn);
-   results.append(div);
+  for(let page=0;page<3;page++){
+   let url = `https://games.roblox.com/v1/games/${PLACE_ID}/servers/Public?sortOrder=Asc&limit=100&excludeFullGames=true`;
+   if(cursor) url += "&cursor=" + encodeURIComponent(cursor);
+
+   const response = await fetch(url);
+   if(!response.ok) throw new Error("Ошибка Roblox API: " + response.status);
+
+   const data = await response.json();
+   servers = servers.concat(data.data || []);
+   cursor = data.nextPageCursor;
+   if(!cursor) break;
+  }
+
+  servers = servers
+   .filter(s => s.playing <= max && s.playing < s.maxPlayers)
+   .sort((a,b) => a.playing - b.playing);
+
+  if(servers.length === 0){
+   results.textContent = "Подходящих серверов не найдено.";
+  }
+
+  servers.forEach((s,i)=>{
+   const div = document.createElement("div");
+   div.className = "server";
+
+   const title = document.createElement("b");
+   title.textContent = "Сервер #" + (i+1);
+   div.appendChild(title);
+
+   const info = document.createElement("p");
+   info.textContent = `Игроков: ${s.playing} / ${s.maxPlayers}`;
+   div.appendChild(info);
+
+   const link = document.createElement("a");
+   link.className = "join";
+   link.textContent = "Перейти на сервер";
+   link.href = `https://www.roblox.com/games/start?placeId=${PLACE_ID}&gameInstanceId=${encodeURIComponent(s.id)}`;
+   div.appendChild(link);
+
+   results.appendChild(div);
   });
- }catch(e){status.textContent="Не удалось загрузить серверы: "+e.message+". Возможно, браузер блокирует запрос.";}
+
+  status.textContent = "Найдено серверов: " + servers.length;
+
+ }catch(error){
+  status.textContent = "Не удалось получить серверы. Возможно, Roblox блокирует запрос из браузера.";
+  results.textContent = error.message;
+ }
 }
 </script>
+
 </body>
 </html>
